@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code Castle: Odyssey</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#120f2e;color:#f4f0ff;font:15px/1.55 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+ canvas{display:block;width:100vw;height:100vh;touch-action:none}
+ .panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,94vw);max-height:94vh;overflow:auto;background:linear-gradient(160deg,#1c1640ee,#0e0b26f2);border:1px solid #ffffff2e;border-radius:18px;padding:22px 28px;box-shadow:0 24px 70px #0009}
+ [hidden]{display:none!important}
+ h2{margin:0 0 8px;font:600 30px/1.2 Georgia,serif;letter-spacing:.04em;color:#ffe2b8;text-shadow:0 0 24px #ff9d7a66}
+ #hud{position:fixed;left:16px;top:14px;background:#0e0b26b0;border:1px solid #ffffff22;border-radius:12px;padding:8px 14px}
+ #dots{display:flex;gap:6px;margin-top:4px} #dots i{width:20px;height:7px;border-radius:4px}
+ #restart,#bookBtn{margin:6px 0 0;padding:3px 10px;font-size:12px}
+ #banner{position:fixed;left:50%;top:18%;transform:translate(-50%,-8px);text-align:center;opacity:0;transition:.4s;pointer-events:none;width:94vw;text-shadow:0 2px 12px #000}
+ #banner.on{opacity:1;transform:translate(-50%,0)} #banner b{display:block;font:600 34px Georgia,serif;color:#ffe2b8} #banner span{font-size:17px}
+ #book h3{margin:14px 0 2px;color:#ffc9a8} #book p{margin:0;white-space:pre-line}
+ button:disabled{opacity:.4}
+ #ai{margin-top:10px;border-top:1px solid #ffffff22;padding-top:6px} #aiText{white-space:pre-line;color:#c9f2ff}
+ #flash{position:fixed;inset:0;background:#ff2a4a;opacity:0;pointer-events:none;transition:opacity .4s} #flash.on{opacity:.22;transition:none}
+ #step{display:block;margin-bottom:8px;color:#ffc9a8}
+ .shake{animation:sh .4s} @keyframes sh{20%{transform:translateX(-6px)}60%{transform:translateX(6px)}}
+ #tip{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#0e0b26c0;border-radius:30px;padding:8px 20px;text-align:center;width:max-content;max-width:94vw}
+ #tip:empty{display:none}
+ #lesson,#msg{white-space:pre-line} pre{background:#070517;border-left:3px solid #ffb38a;padding:12px 14px;border-radius:8px;overflow:auto;color:#c9f2ff}
+ input{width:100%;padding:11px;background:#070517;color:#fff;border:1px solid #ffffff33;border-radius:10px;font:inherit}
+ button,a.btn{display:inline-block;margin:10px 8px 0 0;padding:10px 18px;background:#ffffff1c;color:#fff;border:1px solid #ffffff30;border-radius:10px;cursor:pointer;text-decoration:none;font:inherit}
+ button:hover,a.btn:hover{background:#ffffff33}
+ #guest,#check,#again{background:linear-gradient(90deg,#ff8f6b,#c85cf0);border:0;font-weight:600}
+ small{color:#bdb3e0}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>Gates <b id="count"></b><div id="dots"></div>Gold <b id="coins">0</b> &nbsp; Streak <b id="streak">0</b> &nbsp; <span id="key"></span><br><button id="bookBtn">Lesson book (B)</button> <button id="restart">Start again</button></div>
+<div id="banner"></div>
+<div id="flash"></div>
+<div id="book" class="panel" hidden><h2>Lesson book</h2><div id="chapters"></div><button id="bookClose">Close</button></div>
+<div id="tip"></div>
+
+<div id="start" class="panel">
+ <h2>Code Castle</h2>
+ <p>Eight floating islands. Eight hidden keys. Eight locked gates.<br>Find each key, read the lesson, predict what the code prints, write the missing code, then defeat the Guardian and claim the treasure.</p>
+ <p id="loading">Building the world...</p>
+ <p>Choose your language:</p>
+ <button id="pick_go" disabled>Learn Go</button><button id="pick_python" disabled>Learn Python</button><button id="pick_java" disabled>Learn Java</button>
+ <p><small>Progress is saved in this browser. No account, no sign-in.</small></p>
+ <p><small>Move: W A S D or arrow keys · Look: drag the mouse · Run: Shift · Open a gate: E · Lesson book: B</small></p>
+</div>
+
+<div id="win" class="panel" hidden>
+ <h2>The treasure is yours</h2>
+ <p>Gold collected: <b id="score"></b></p>
+ <p>You opened all eight gates and beat the Guardian: variables, types, conditions, loops, functions, collections, objects and closures.</p>
+ <button id="again">Play again</button><button id="look">Look around</button>
+</div>
+
+<div id="puzzle" class="panel" hidden>
+ <h2 id="title"></h2>
+ <small id="step"></small>
+ <p id="lesson"></p>
+ <pre id="code"></pre>
+ <input id="answer" placeholder="What does it print? (a number)" inputmode="numeric" autocomplete="off">
+ <p id="msg"></p>
+ <button id="check">Check</button><button id="hintBtn">Hint</button><button id="aiBtn">Ask AI mentor</button><button id="close">Close</button>
+ <span id="chain"></span>
+ <div id="ai" hidden>
+  <p id="aiText"></p>
+  <div id="aiSetup" hidden><small>Optional: paste your own free Gemini API key (from aistudio.google.com) to enable the AI mentor. It stays in this browser only.</small>
+   <input id="keyInput" type="password" placeholder="API key" autocomplete="off"><button id="saveKey">Save key</button></div>
+ </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script src="config.js"></script>
+<script src="chambers.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
