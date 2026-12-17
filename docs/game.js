@@ -94,7 +94,8 @@ function beam(x, z, c, h = 9) {           // soft pillar of light marking a key 
     { color: c, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide }), x, h/2, z);
 }
 
-let guardian, guardianRing;
+let guardian, guardianRing, hallL, hallR, hallOpen = 0;
+const DOORZ = () => END + 3;
 const gates = [], keyItems = [], coins = [], spin = [], flames = [];
 const GROUND = [0x4f8f6a, 0x5ea35c, 0x8a8f74, 0x3f7d5c, 0x9a8570, 0x6d78a8, 0x8a6f96, 0x7b7fa8];
 
@@ -164,8 +165,19 @@ function buildHall() {                     // the great hall behind the last gat
   }
   for (const s of [-1,1]) { prop("table_long_decorated_A", s*7.6, END+4, 1.2, Math.PI/2, 1.8); prop("coin_stack_large", s*2.8, END-6, 1, s, 0.8); }
   prop("chest_gold", 0, END-5.5, 2.2, 0, 1.4);
-  guardian = add(new THREE.OctahedronGeometry(1.2), glow(0xff3b5c), 0, 4.2, END-5.5); guardian.scale.y = 1.7; spin.push(guardian);
-  guardianRing = add(new THREE.TorusGeometry(1.9, 0.07, 8, 40), glow(0xff8a9c), 0, 4.2, END-5.5);
+  const stone = matte(0x6f6585), wood = matte(0x5a3a2a), gold = glow(0xffc857);
+  for (const s of [-1,1]) { add(new THREE.BoxGeometry(7.6, 7, 1), stone, s*6.4, 3.5, DOORZ()); }
+  add(new THREE.BoxGeometry(5.4, 1.6, 1), stone, 0, 6.2, DOORZ());
+  hallL = new THREE.Group(); hallR = new THREE.Group(); scene.add(hallL, hallR);
+  for (const [grp, sx] of [[hallL,-1],[hallR,1]]) {
+    add(new THREE.BoxGeometry(2.7, 5.4, 0.6), wood, sx*1.35, 2.7, DOORZ()+0.1, grp);
+    add(new THREE.BoxGeometry(0.2, 5.4, 0.7), gold, sx*0.15, 2.7, DOORZ()+0.1, grp);
+    add(new THREE.BoxGeometry(2.7, 0.2, 0.7), gold, sx*1.35, 1.2, DOORZ()+0.1, grp);
+    add(new THREE.BoxGeometry(2.7, 0.2, 0.7), gold, sx*1.35, 4.2, DOORZ()+0.1, grp);
+    add(new THREE.SphereGeometry(0.22, 10, 8), gold, sx*0.7, 2.7, DOORZ()+0.5, grp);
+  }
+  guardian = add(new THREE.OctahedronGeometry(1.2), glow(0xff3b5c), 0, 4.2, DOORZ()+2.5); guardian.scale.y = 1.7; spin.push(guardian);
+  guardianRing = add(new THREE.TorusGeometry(1.9, 0.07, 8, 40), glow(0xff8a9c), 0, 4.2, DOORZ()+2.5);
   beam(0, END-5.5, 0x9fe8ff, 14);
   place("building_castle_blue", 0, -2, END-26, 24);
   for (const s of [-1,1]) place("building_tower_B_blue", s*17, -1, END-12, 17);
@@ -186,14 +198,24 @@ function buildWorld() {
 
 // ---- sound (made in code) ----
 let audio;
-function beep(notes, type = "sine") {
+function beep(notes, type = "sine", vol = 0.08, len = 0.3, gap = 0.09) {
   if (!audio) return;
   notes.forEach((f, i) => {
-    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i*0.09;
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i*gap;
     o.type = type; o.frequency.value = f;
-    g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.3);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+0.3);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t+len);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+len);
   });
+}
+const buzz = () => { beep([220,196,147,110], "square", 0.12, 0.22, 0.1); beep([90], "sawtooth", 0.15, 0.5); };   // wrong answer
+const thud = () => { beep([70,55], "sine", 0.35, 0.18, 0.04); };                                             // bumping a wall
+function rumble() {                                                                                           // heavy gate opening
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.type = "sawtooth"; o.frequency.setValueAtTime(60, t); o.frequency.linearRampToValueAtTime(35, t+2.4);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t+0.3); g.gain.exponentialRampToValueAtTime(0.001, t+2.6);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t+2.7);
+  beep([523,659,784,1047], "triangle", 0.08, 0.5, 0.35);
 }
 
 // ---- particles: gold sparks for good news ----
@@ -234,6 +256,7 @@ function openGate(i) {
   banner("Gate opened", i+1 < N ? "Cross to the next island." : "The great hall awaits. A Guardian protects the chest.");
 }
 
+let lastThud = 0;
 function move(dt) {
   if (!state.playing || state.open) return;
   const f = (keys.KeyW||keys.ArrowUp?1:0) - (keys.KeyS||keys.ArrowDown?1:0);
@@ -244,10 +267,12 @@ function move(dt) {
     const dx = x-ox, dz = z-oz, d = Math.hypot(dx, dz);
     if (d < or && d > 0) { x = ox + dx/d*or; z = oz + dz/d*or; }
   }
-  const limit = state.solved < N ? gateZ(state.solved)+1.6 : END-7;
+  const limit = state.solved < N ? gateZ(state.solved)+1.6 : state.boss ? END-7 : DOORZ()+1.6;
   const wide = z < END+14 ? 9.2 : 10.6;
+  const wantX = x, wantZ = z;
   cam.x = Math.max(-wide, Math.min(wide, x));
   cam.z = Math.max(limit, Math.min(11, z));
+  if ((f || r) && Math.hypot(wantX - cam.x, wantZ - cam.z) > v*0.6 && audio && audio.currentTime > lastThud + 0.45) { lastThud = audio.currentTime; thud(); }
   if (state.solved < N && cam.z - gateZ(state.solved) < 2.5) cam.x = Math.max(-3, Math.min(3, cam.x));
 }
 
@@ -284,7 +309,7 @@ function hud() {
   [...$("dots").children].forEach((d, i) => d.style.background =
     i < state.solved ? "#"+color(CHAMBERS[i].color).getHexString() : "#ffffff30");
   $("tip").textContent = !state.playing || state.open ? ""
-    : state.won ? "You claimed the treasure. Well done!" : state.solved === N && !state.boss ? (near(0, END-5.5, 6) ? "Press E to face the Guardian" : "Walk to the chest. A Guardian protects it.") : state.solved === N ? "The Guardian is gone. Open the golden chest."
+    : state.won ? "You claimed the treasure. Well done!" : state.solved === N && !state.boss ? (near(0, DOORZ()+2.5, 7) ? "Press E to face the Guardian" : "A sealed door guards the treasure. Walk up to it.") : state.solved === N ? "The door is open. Walk to the golden chest."
     : nearGate() ? (hasKey() ? `Press E to open ${CHAMBERS[state.solved].name}` : "Locked. Find the key first: follow the golden light.")
     : hasKey() ? "Walk to the gate." : "Find the key: follow the golden light.";
 }
@@ -370,7 +395,7 @@ function wrongAnswer(text) {
   state.wrong++; state.lastAnswer = text; state.streak = 0;
   document.body.classList.add("shake"); $("flash").classList.add("on");
   setTimeout(() => { document.body.classList.remove("shake"); $("flash").classList.remove("on"); }, 450);
-  beep([180, 140], "sawtooth");
+  buzz();
   if (state.stage === 2) {
     state.hearts--;
     if (state.hearts <= 0) {
@@ -400,9 +425,9 @@ function check() {
   } else {
     state.bossQ++;
     if (state.bossQ >= BOSS.length) {
-      state.boss = true; state.coins += 50; saveProgress(); closePuzzle();
+      state.boss = true; state.coins += 50; saveProgress(); closePuzzle(); rumble();
       burst(0, 4, END-5.5, 0xff5c7a, 200, 14); state.flare = 3; beep([392,523,659,784,1047]);
-      banner("Guardian defeated  +50 gold", "Open the golden chest.");
+      banner("Guardian defeated  +50 gold", "The great door opens. Take the treasure!");
     } else { setStep(); $("msg").textContent = `Direct hit! +${gold} gold. The Guardian is weaker.`; }
   }
 }
@@ -476,7 +501,7 @@ addEventListener("keydown", e => {
   keys[e.code] = true;
   if (!state.playing) return;
   if (e.code === "KeyB") openBook();
-  if (e.code === "KeyE" && state.solved === N && !state.boss && near(0, END-5.5, 6)) { e.preventDefault(); openBoss(); }
+  if (e.code === "KeyE" && state.solved === N && !state.boss && near(0, DOORZ()+2.5, 7)) { e.preventDefault(); openBoss(); }
   if (e.code === "KeyE" && nearGate() && hasKey()) { e.preventDefault(); openPuzzle(); }
 });
 addEventListener("keyup", e => keys[e.code] = false);
@@ -518,6 +543,8 @@ function frame(t) {
   state.flare = Math.max(0, state.flare - dt);
   flames.forEach((f, i) => f.scale.setScalar((1 + 0.25*Math.sin(t/90 + i*3)) * (1 + state.flare*1.1)));
   updateBursts(dt);
+  if (hallL) { const target = state.boss ? 1 : 0; hallOpen += Math.sign(target - hallOpen) * Math.min(Math.abs(target - hallOpen), dt*0.4);
+    hallL.position.x = -hallOpen*4.4; hallR.position.x = hallOpen*4.4; }
   if (guardian) { guardian.visible = guardianRing.visible = !state.boss; guardianRing.rotation.x = t/700; guardianRing.rotation.y = t/1100; guardian.position.y = guardianRing.position.y = 4.2 + Math.sin(t/500)*0.3; }
   const p = seaGeo.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i)*0.11 + t/900)*0.5 + Math.cos(p.getZ(i)*0.09 + t/1100)*0.5);
